@@ -6,6 +6,7 @@ import { DataTable } from '../../components/ui/DataTable';
 import { Drawer } from '../../components/ui/Drawer';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { KebabMenu } from '../../components/ui/MotionPrimitives';
 import { adminApi, getErrorMessage } from '../../services/api';
 import { formatDate } from '../../utils/formatters';
 
@@ -156,29 +157,22 @@ export function AdminClientsPage() {
       label: '',
       sortable: false,
       render: (r) => (
-        <div className="flex items-center justify-end gap-1">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              openEdit(r);
-            }}
-            className="btn-ghost p-2"
-            title="Edit client"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setDeleteTarget(r);
-            }}
-            className="btn-ghost p-2 text-rose-500 hover:bg-rose-500/10 hover:text-rose-500"
-            title="Delete client"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+        <div className="flex items-center justify-end">
+          <KebabMenu
+            items={[
+              {
+                label: 'Edit Client',
+                icon: Pencil,
+                onClick: () => openEdit(r)
+              },
+              {
+                label: 'Delete Client',
+                icon: Trash2,
+                danger: true,
+                onClick: () => setDeleteTarget(r)
+              }
+            ]}
+          />
         </div>
       )
     }

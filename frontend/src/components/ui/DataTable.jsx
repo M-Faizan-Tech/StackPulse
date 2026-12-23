@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { TableSkeleton } from './Skeleton';
 import { EmptyState } from './EmptyState';
+import { ChipScroller } from './MotionPrimitives';
 
 export function DataTable({
   data = [],
@@ -106,21 +107,34 @@ export function DataTable({
             />
           </div>
 
-          {filters.map((filter) => (
-            <select
-              key={filter.key}
-              value={activeFilters[filter.key] || 'ALL'}
-              onChange={(e) => handleFilterChange(filter.key, e.target.value)}
-              className="input-field w-auto py-2 pr-8 text-xs font-medium"
-            >
-              <option value="ALL">All {filter.label}</option>
-              {filter.options.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          ))}
+          {filters.map((filter, idx) =>
+            idx === 0 ? (
+              <ChipScroller
+                key={filter.key}
+                layoutId={`chip-${filter.key}`}
+                chips={[
+                  { value: 'ALL', label: `All ${filter.label}` },
+                  ...filter.options.map((opt) => ({ value: opt, label: opt }))
+                ]}
+                activeValue={activeFilters[filter.key] || 'ALL'}
+                onChange={(val) => handleFilterChange(filter.key, val)}
+              />
+            ) : (
+              <select
+                key={filter.key}
+                value={activeFilters[filter.key] || 'ALL'}
+                onChange={(e) => handleFilterChange(filter.key, e.target.value)}
+                className="input-field w-auto py-2 pr-8 text-xs font-medium"
+              >
+                <option value="ALL">All {filter.label}</option>
+                {filter.options.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            )
+          )}
         </div>
 
         {actions && <div className="flex items-center gap-2">{actions}</div>}

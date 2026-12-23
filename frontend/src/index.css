@@ -57,3 +57,80 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(113, 113, 122, 0.55);
 }
+
+/* Hide scrollbar for horizontal chip scroller */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Lightweight GPU-accelerated ambient motion */
+@keyframes floatY {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes orbDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(28px, -18px, 0) scale(1.06);
+  }
+  66% {
+    transform: translate3d(-22px, 14px, 0) scale(0.96);
+  }
+}
+
+@keyframes orbDriftSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-32px, -20px, 0) scale(1.08);
+  }
+}
+
+@keyframes ctaGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.42), 0 10px 30px -8px rgba(99, 102, 241, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(99, 102, 241, 0), 0 12px 36px -6px rgba(139, 92, 246, 0.65);
+  }
+}
+
+.animate-float {
+  animation: floatY 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-orb {
+  animation: orbDrift 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-orb-slow {
+  animation: orbDriftSlow 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-cta-pulse {
+  animation: ctaGlowPulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-orb,
+  .animate-orb-slow,
+  .animate-cta-pulse {
+    animation: none !important;
+  }
+}

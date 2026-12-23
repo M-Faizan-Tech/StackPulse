@@ -63,7 +63,9 @@ export const systemApi = {
 ========================================== */
 export const authApi = {
   login: (payload) => api.post('/api/auth/login', payload).then((r) => r.data),
-  register: (payload) => api.post('/api/auth/register', payload).then((r) => r.data)
+  register: (payload) => api.post('/api/auth/register', payload).then((r) => r.data),
+  forgotPassword: (payload) => api.post('/api/auth/forgot-password', payload).then((r) => r.data),
+  resetPassword: (payload) => api.post('/api/auth/reset-password', payload).then((r) => r.data)
 };
 
 /* ==========================================

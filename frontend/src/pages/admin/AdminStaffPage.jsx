@@ -5,8 +5,11 @@ import {
   Building,
   CalendarCheck,
   CheckSquare,
+  Copy,
+  KeyRound,
   Pencil,
   Plus,
+  RefreshCw,
   Trash2,
   Users,
   Wallet
@@ -17,6 +20,7 @@ import { DataTable } from '../../components/ui/DataTable';
 import { Drawer } from '../../components/ui/Drawer';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { SwipeTabs } from '../../components/ui/MotionPrimitives';
 import { adminApi, getErrorMessage } from '../../services/api';
 import { formatCurrency, formatDate, toInputDate } from '../../utils/formatters';
 
@@ -48,6 +52,19 @@ export function AdminStaffPage() {
   const [saving, setSaving] = useState(false);
   const [deleteDevTarget, setDeleteDevTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [provisionTarget, setProvisionTarget] = useState(null);
+  const [provisionPassword, setProvisionPassword] = useState('');
+  const [provisioning, setProvisioning] = useState(false);
+  const [createdCreds, setCreatedCreds] = useState(null);
+
+  const generatePassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%';
+    let pwd = 'Dev@';
+    for (let i = 0; i < 8; i++) {
+      pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return pwd;
+  };
 
   const loadAll = async () => {
     setLoading(true);
@@ -97,7 +114,9 @@ export function AdminStaffPage() {
               designation: '',
               experience_years: 0,
               availability_status: 'Free',
-              joining_date: ''
+              joining_date: '',
+              createLogin: true,
+              password: ''
             }
       );
     } else if (type === 'skills') {
@@ -167,9 +186,28 @@ export function AdminStaffPage() {
     try {
       const { type, editing } = drawer;
       if (type === 'developers') {
-        const payload = { ...form, experience_years: Number(form.experience_years || 0) };
-        if (editing) await adminApi.updateDeveloper(editing.developer_id, payload);
-        else await adminApi.createDeveloper(payload);
+        const { createLogin, password, ...devFields } = form;
+        const payload = { ...devFields, experience_years: Number(devFields.experience_years || 0) };
+        if (editing) {
+          await adminApi.updateDeveloper(editing.developer_id, payload);
+        } else {
+          if (createLogin) {
+            if (!password || String(password).length < 8) {
+              toast.error('Developer password must be at least 8 characters.');
+              setSaving(false);
+              return;
+            }
+            payload.password = password;
+          }
+          const res = await adminApi.createDeveloper(payload);
+          if (createLogin && res.account_id) {
+            setCreatedCreds({
+              full_name: devFields.full_name,
+              email: devFields.email.trim().toLowerCase(),
+              password
+            });
+          }
+        }
       } else if (type === 'skills') {
         await adminApi.createSkill({ ...form, developer_id: Number(form.developer_id) });
       } else if (type === 'vendors') {
@@ -246,6 +284,45 @@ export function AdminStaffPage() {
     }
   };
 
+  const handleProvisionAccount = async (e) => {
+    e.preventDefault();
+    if (!provisionTarget) return;
+    if (!provisionPassword || provisionPassword.length < 8) {
+      toast.error('Password must be at least 8 characters.');
+      return;
+    }
+    setProvisioning(true);
+    try {
+      await adminApi.provisionDeveloperAccount(provisionTarget.developer_id, {
+        password: provisionPassword
+      });
+      toast.success('Developer portal account provisioned.');
+      setCreatedCreds({
+        full_name: provisionTarget.full_name,
+        email: provisionTarget.email.trim().toLowerCase(),
+        password: provisionPassword
+      });
+      setProvisionTarget(null);
+      setProvisionPassword('');
+      loadAll();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setProvisioning(false);
+    }
+  };
+
+  const handleCopyCreds = async () => {
+    if (!createdCreds) return;
+    const text = `StackPulse Developer Login\nEmail: ${createdCreds.email}\nPassword: ${createdCreds.password}\nLogin URL: ${window.location.origin}/login`;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Credentials copied to clipboard.');
+    } catch {
+      toast.error('Could not copy automatically. Please copy manually.');
+    }
+  };
+
   const handleToggleSalary = async (sal) => {
     const nextStatus = sal.payment_status === 'Processed' ? 'Pending' : 'Processed';
     try {
@@ -262,23 +339,14 @@ export function AdminStaffPage() {
       title="Staff, Vendors & Delivery Hub"
       subtitle="Unified management for developers, skills matrix, external vendors, assignments, tasks, attendance, and payroll."
     >
-      {/* Sub-navigation Tabs */}
-      <div className="mb-5 flex flex-wrap gap-2">
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          const active = activeTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={active ? 'btn-primary' : 'btn-secondary'}
-            >
-              <Icon className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
+      {/* Sub-navigation Tabs (#16 Bouncy Icons + #19 Swipe Tabs) */}
+      <div className="mb-5">
+        <SwipeTabs
+          tabs={TABS}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          layoutId="staff-hub-tab-pill"
+        />
       </div>
 
       {/* Tab Content */}
@@ -322,6 +390,26 @@ export function AdminStaffPage() {
               key: 'availability_status',
               label: 'Availability',
               render: (r) => <StatusBadge value={r.availability_status} />
+            },
+            {
+              key: 'account_status',
+              label: 'Portal Login',
+              render: (r) =>
+                r.account_id ? (
+                  <StatusBadge value={r.account_status || 'Active'} />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProvisionTarget(r);
+                      setProvisionPassword(generatePassword());
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-xs font-medium text-indigo-600 transition-colors hover:bg-indigo-500/20 dark:text-indigo-400"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Create Login
+                  </button>
+                )
             },
             {
               key: 'joining_date',
@@ -660,6 +748,48 @@ export function AdminStaffPage() {
                   className="input-field"
                 />
               </div>
+              {!drawer.editing && (
+                <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/80 p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+                  <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.createLogin)}
+                      onChange={(e) => setForm({ ...form, createLogin: e.target.checked })}
+                      className="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    Create Developer Portal Login Account
+                  </label>
+                  {form.createLogin && (
+                    <div className="space-y-2">
+                      <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                        Initial Password (min 8 chars) *
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          required
+                          minLength={8}
+                          placeholder="e.g. Dev@2026!"
+                          value={form.password || ''}
+                          onChange={(e) => setForm({ ...form, password: e.target.value })}
+                          className="input-field font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setForm({ ...form, password: generatePassword() })}
+                          className="btn-secondary shrink-0 px-3"
+                          title="Generate strong password"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                        Share this email &amp; password with the developer so they can sign in at /login.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
 
@@ -987,6 +1117,117 @@ export function AdminStaffPage() {
         onConfirm={handleDeleteDev}
         onCancel={() => setDeleteDevTarget(null)}
       />
+
+      {/* Provision Login Drawer for Existing Developer */}
+      <Drawer
+        open={Boolean(provisionTarget)}
+        onClose={() => {
+          setProvisionTarget(null);
+          setProvisionPassword('');
+        }}
+        title="Provision Developer Login"
+        subtitle={
+          provisionTarget
+            ? `Create portal credentials for ${provisionTarget.full_name} (${provisionTarget.email})`
+            : ''
+        }
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setProvisionTarget(null);
+                setProvisionPassword('');
+              }}
+              className="btn-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="provision-dev-form"
+              disabled={provisioning}
+              className="btn-primary"
+            >
+              {provisioning ? 'Provisioning...' : 'Create Portal Account'}
+            </button>
+          </>
+        }
+      >
+        <form id="provision-dev-form" onSubmit={handleProvisionAccount} className="space-y-4">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/60">
+            <p className="text-zinc-500">Login Email</p>
+            <p className="mt-0.5 font-semibold text-zinc-900 dark:text-zinc-100">
+              {provisionTarget?.email}
+            </p>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              Initial Password (min 8 chars) *
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                required
+                minLength={8}
+                value={provisionPassword}
+                onChange={(e) => setProvisionPassword(e.target.value)}
+                className="input-field font-mono"
+              />
+              <button
+                type="button"
+                onClick={() => setProvisionPassword(generatePassword())}
+                className="btn-secondary shrink-0 px-3"
+                title="Generate password"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </form>
+      </Drawer>
+
+      {/* Created Credentials Handoff Drawer */}
+      <Drawer
+        open={Boolean(createdCreds)}
+        onClose={() => setCreatedCreds(null)}
+        title="Developer Credentials Ready"
+        subtitle="Copy and share these credentials securely with the developer."
+        footer={
+          <>
+            <button type="button" onClick={handleCopyCreds} className="btn-secondary">
+              <Copy className="h-4 w-4" /> Copy Credentials
+            </button>
+            <button type="button" onClick={() => setCreatedCreds(null)} className="btn-primary">
+              Done
+            </button>
+          </>
+        }
+      >
+        {createdCreds && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-700 dark:text-emerald-300">
+              Portal login account is now <strong>Active</strong> for{' '}
+              <strong>{createdCreds.full_name}</strong>. They can sign in at{' '}
+              <span className="font-mono">/login</span> and will be routed to the Developer Workspace.
+            </div>
+            <div className="space-y-3 rounded-xl border border-zinc-200 bg-zinc-50 p-4 font-mono text-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <div>
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Email
+                </p>
+                <p className="mt-0.5 text-zinc-900 dark:text-white">{createdCreds.email}</p>
+              </div>
+              <div>
+                <p className="font-sans text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Password
+                </p>
+                <p className="mt-0.5 text-zinc-900 dark:text-white">{createdCreds.password}</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </Drawer>
     </AppShell>
   );
 }
